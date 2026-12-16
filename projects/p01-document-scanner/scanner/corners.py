@@ -16,7 +16,8 @@ Three candidate sources are used, all starting from a Canny edge map:
 
 Every candidate quadrilateral gets the same "edge support" score and the
 same page-edge test, so the strategies are compared on equal terms and the result carries a
-confidence value that the caller can report.
+confidence value that the caller can report. Finally a candidate must have the
+shape of a document once perspective is removed (see DOCUMENT_RATIO_RANGE).
 """
 
 from dataclasses import dataclass, field
@@ -25,16 +26,32 @@ from itertools import combinations
 import cv2
 import numpy as np
 
-from .geometry import order_corners, polygon_area, quad_angles_deg
+from .geometry import estimate_aspect_ratio, order_corners, polygon_area, quad_angles_deg
 
 WORK_SIZE = 1000          # long side (px) used for detection; corners are scaled back
 MIN_AREA_FRACTION = 0.05  # a page smaller than 5% of the frame is rejected
 MIN_CONFIDENCE = 0.75     # below this edge support the detection is not trusted
 MIN_SIDE_SUPPORT = 0.5    # every visible side must be at least half on edges
+# Long/short side ratio, after perspective removal, that a detected outline may
+# have. It spans US Letter (1.29), A4 (1.41), ID-1 cards (1.59) and US Legal
+# (1.65) with a margin for measurement error. Added after real photos of a
+# page on a stack of sheets gave confident outlines with ratios of 1.13 and
+# 25-47 (a strip between two parallel edges). Square notes and long receipts
+# are outside it and need --corners.
+DOCUMENT_RATIO_RANGE = (1.2, 1.8)
 
 
 class DocumentNotFoundError(RuntimeError):
     """Raised when no plausible page quadrilateral can be found."""
+
+
+def document_shape_ratio(quad: np.ndarray, image_size: tuple[int, int]) -> float:
+    """Long/short side ratio of the quad's real rectangle (perspective removed).
+
+    image_size: (width, height) in px of the image the quad is given in.
+    """
+    ratio, _, _ = estimate_aspect_ratio(order_corners(quad), image_size)
+    return max(ratio, 1 / ratio)
 
 
 @dataclass
@@ -390,7 +407,16 @@ def find_page_corners(image: np.ndarray, strategy: str = "auto") -> CornerResult
         raise DocumentNotFoundError(
             "no page outline found: make sure all page edges contrast with the "
             "background, or pass the corners manually with --corners")
-    method, quad, score = max(candidates, key=lambda c: c[2])
+    low, high = DOCUMENT_RATIO_RANGE
+    work_size = (small.shape[1], small.shape[0])
+    ratios = [document_shape_ratio(quad, work_size) for _, quad, _ in candidates]
+    document_shaped = [c for c, ratio in zip(candidates, ratios) if low <= ratio <= high]
+    if not document_shaped:
+        raise DocumentNotFoundError(
+            f"page outline found, but its corrected shape (long/short side "
+            f"{min(ratios, key=lambda r: abs(r - 1.41)):.2f}) matches no document format "
+            f"({low}-{high}); refusing to guess. Pass the corners manually with --corners")
+    method, quad, score = max(document_shaped, key=lambda c: c[2])
     if score < MIN_CONFIDENCE:
         raise DocumentNotFoundError(
             f"best page candidate has weak edge support ({score:.2f} < {MIN_CONFIDENCE}); "

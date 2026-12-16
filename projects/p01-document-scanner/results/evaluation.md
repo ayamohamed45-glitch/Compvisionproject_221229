@@ -13,14 +13,14 @@ Correct = all four corners within 10 px. For `no_document`, correct = refused.
 | tilted | 20/20 | 20/20 | 0 | 0 | 0.85 px | contour 20 |
 | steep | 20/20 | 20/20 | 0 | 0 | 1.00 px | contour 20 |
 | shadow | 16/20 | 18/20 | 2 | 0 | 2.95 px | contour 18, hough 2 |
-| hard_shadow | 7/20 | 14/20 | 6 | 0 | 1.14 px | contour 10, hough 10 |
+| hard_shadow | 7/20 | 14/20 | 1 | 5 | 1.14 px | contour 8, hough 7 |
 | busy_background | 20/20 | 20/20 | 0 | 0 | 1.28 px | contour 20 |
 | low_contrast | 20/20 | 20/20 | 0 | 0 | 2.02 px | contour 20 |
 | cut_corner | 0/20 | 20/20 | 0 | 0 | 0.89 px | hough 20 |
 | finger | 0/20 | 19/20 | 0 | 1 | 1.13 px | hough 19 |
 | no_document | 20/20 | 20/20 | 0 | 0 | – | – |
 
-**Overall:** contour only 143/200, full detector 191/200, wrong answers 8. Median time per photo (full detector, this machine): 0.06 s.
+**Overall:** contour only 143/200, full detector 191/200, wrong answers 3. Median time per photo (full detector, this machine): 0.06 s.
 
 ## E2 — Page aspect ratio (A4 = 1.414), correctly detected pages (171)
 

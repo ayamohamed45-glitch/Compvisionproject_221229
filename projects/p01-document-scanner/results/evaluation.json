@@ -246,8 +246,8 @@
   "hard_shadow": {
    "contour": {
     "correct": 7,
-    "wrong": 3,
-    "refused": 10,
+    "wrong": 1,
+    "refused": 12,
     "errors": [
      0.9203098664689172,
      0.8163507999309619,
@@ -258,13 +258,13 @@
      0.7229281459996917
     ],
     "methods": {
-     "contour": 10
+     "contour": 8
     }
    },
    "auto": {
     "correct": 14,
-    "wrong": 6,
-    "refused": 0,
+    "wrong": 1,
+    "refused": 5,
     "errors": [
      1.0857863769411171,
      0.9203098664689172,
@@ -282,8 +282,8 @@
      0.7229281459996917
     ],
     "methods": {
-     "hough": 10,
-     "contour": 10
+     "hough": 7,
+     "contour": 8
     }
    }
   },

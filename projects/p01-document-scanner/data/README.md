@@ -5,7 +5,8 @@
 | `synthetic/` | **Synthetic** test photos made by `tools/make_samples.py` (seed 500), one per test condition, each with a `.json` holding the true page corners. Generated, not photographed. | yes (about 2.5 MB) |
 | `printables/` | `mock_id_cards_A4.pdf`: specimen ID cards with invented data to print and photograph (no real IDs). Made by `tools/make_printables.py`. | yes |
 | `samples/` | **Real phone photos** of documents, a small curated set for the README. | not yet: awaiting capture |
-| `raw/` | Full set of real captures (30–50 photos). | no (gitignored) |
+| `raw/batch1/` | Real photos, batch 1: 37 phone photos (cards and a stapled exam page), original WhatsApp file names. Listed with notes and review verdicts in `real_photos_batch1.csv`; evaluated by `python -m tools.evaluate_real`. Development data: it was used to find and fix problems. | no (gitignored) |
+| `raw/batch2/` | Real photos, batch 2: the held-out set, to be evaluated once without changing the code. | no: awaiting capture |
 
 ## Real photos needed (from the capture checklist)
 

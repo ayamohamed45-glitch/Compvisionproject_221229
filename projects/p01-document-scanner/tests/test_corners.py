@@ -2,9 +2,9 @@ import cv2
 import numpy as np
 import pytest
 
-from scanner.corners import (DocumentNotFoundError, edge_map, find_page_corners,
-                             refine_corners, sides_look_like_page_edges)
-from scanner.geometry import order_corners
+from scanner.corners import (DocumentNotFoundError, document_shape_ratio, edge_map,
+                             find_page_corners, refine_corners, sides_look_like_page_edges)
+from scanner.geometry import ID_CARD_RATIO, order_corners
 from tools.synthetic import make_scene
 
 # Seeds 2000+ are separate from tuning (0-9) and evaluation (1000+).
@@ -76,3 +76,30 @@ def test_page_edge_test_rejects_texture_and_accepts_paper():
     paper = np.full((600, 800), 50, np.uint8)
     cv2.rectangle(paper, (200, 100), (600, 500), 230, -1)
     assert sides_look_like_page_edges(quad, paper)
+
+
+def white_rectangle_on_dark(width_px: int, height_px: int) -> np.ndarray:
+    image = np.full((750, 1000, 3), 60, np.uint8)
+    left, top = (1000 - width_px) // 2, (750 - height_px) // 2
+    image[top:top + height_px, left:left + width_px] = 235
+    return image
+
+
+def test_document_shape_ratio_of_frontal_rectangles():
+    a4 = np.float32([[100, 100], [400, 100], [400, 524], [100, 524]])
+    assert document_shape_ratio(a4, (1000, 750)) == pytest.approx(1.414, abs=0.01)
+    strip = np.float32([[100, 100], [900, 100], [900, 140], [100, 140]])
+    assert document_shape_ratio(strip, (1000, 750)) > 10
+
+
+@pytest.mark.parametrize("width_px, height_px", [(800, 60), (500, 500)])
+def test_outline_without_document_shape_is_refused(width_px, height_px):
+    # A clean, well-supported outline that is a strip or a square must be
+    # refused, not rectified (real photos gave strips with ratio 25-47).
+    with pytest.raises(DocumentNotFoundError, match="matches no document format"):
+        find_page_corners(white_rectangle_on_dark(width_px, height_px))
+
+
+def test_id_card_shaped_outline_is_accepted():
+    result = find_page_corners(white_rectangle_on_dark(round(300 * ID_CARD_RATIO), 300))
+    assert document_shape_ratio(result.corners, (1000, 750)) == pytest.approx(ID_CARD_RATIO, abs=0.03)
