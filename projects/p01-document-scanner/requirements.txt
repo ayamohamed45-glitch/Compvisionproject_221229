@@ -1,0 +1,8 @@
+# Tested with Python 3.13 (cloud session) - see README "Installation".
+opencv-contrib-python-headless==4.14.0.94   # contrib: cv2.ximgproc.thinning for the Hough stage
+numpy==2.5.5
+pillow==13.0.0
+matplotlib==3.11.2      # figures only (tools/make_figures.py)
+pypdf==7.4.0            # merging OCR pages into one PDF
+pytesseract==0.3.13     # optional: searchable PDF; also needs the tesseract program
+pytest==9.2.0
