@@ -249,7 +249,22 @@ A project can be implemented and tested on synthetic or public samples while it'
 
 ---
 
-## 4. Decisions I need from you
+## 4. Decisions
+
+**Decided by the owner (plan approved):**
+
+| Question | Decision |
+|---|---|
+| Repository layout | Self-contained project folders (§7) |
+| Tier 3 datasets | Request network access to the dataset hosts when Tier 3 starts |
+| P15 deepfake data | A smaller openly downloadable dataset, with a note in the README saying so |
+| P18 medical data | Kermany paediatric chest X-ray (pneumonia vs normal) |
+| P06 court | Basketball |
+| Course code in READMEs | "CSE381/CSE5635 Computer Vision", as in the course documents |
+
+Still open: the Labs 11–13 handouts (item 6 below), if you have them.
+
+The original questions, kept for reference:
 
 1. **Repository layout:** self-contained project folders (my recommendation, §7) or a shared utility package?
 2. **Network access for datasets.** This cloud session can't reach Kaggle, Hugging Face or Mendeley. For Tier 3 projects, you can either:

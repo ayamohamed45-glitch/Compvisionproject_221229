@@ -56,8 +56,8 @@ Items marked 🖨️ need something printed, which I'll generate as a PDF when w
 - *If this isn't possible, tell me and we'll pick a public dashcam dataset instead, and say so in the README.*
 
 ### P06 · Court Tactical View
-- [ ] Choose the court (futsal or basketball) and tell me which.
-- [ ] 📏 Measure the court length and width and the key line positions, or confirm it follows standard dimensions.
+- Court type: **basketball** (decided).
+- [ ] 📏 Measure the court length and width and the key line positions (three-point line, free-throw lane, centre circle), or confirm it follows FIBA standard dimensions (28 × 15 m).
 - [ ] Photos from the stands at **3–4 different viewpoints**, with as many court lines visible as possible.
 - [ ] Optional: a 20–30 s clip with players or a ball moving (no close-up faces).
 

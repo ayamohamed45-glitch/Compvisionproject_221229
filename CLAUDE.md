@@ -1,6 +1,6 @@
 # CLAUDE.md — CSE381/CSE5635 Computer Vision Portfolio
 
-> **Status: PROPOSED (Stage 1).** Waiting for the repository owner's approval. Amend freely.
+> **Status: approved by the repository owner (Stage 1).** Changes to these rules need the owner's agreement.
 
 ## What this repository is
 
