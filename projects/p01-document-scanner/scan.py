@@ -1,112 +1,228 @@
-"""Command-line document scanner.
-
-Examples:
-    python scan.py photo.jpg
-    python scan.py photos/ --mode gray --paper a4 --pdf notes.pdf
-    python scan.py photos/ --pdf notes.pdf --ocr eng+ara
-    python scan.py card.jpg --paper id-card --mode color
-    python scan.py page.jpg --corners "102,80 890,95 910,1240 80,1220"
-"""
-
-import argparse
-import sys
-from pathlib import Path
-
 import cv2
 import numpy as np
-
-from scanner import DocumentNotFoundError, load_image, scan_document
-from scanner.pdf import save_pdf
-from scanner.visualize import draw_corners, stage_strip
-
-IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
+import os
 
 
-def collect_inputs(paths: list[str]) -> list[Path]:
-    files = []
-    for raw in paths:
-        path = Path(raw)
-        if path.is_dir():
-            files += sorted(p for p in path.iterdir() if p.suffix.lower() in IMAGE_TYPES)
-        else:
-            files.append(path)
-    return files
+# ----------------------------------
+# 1. Set up image paths
+# ----------------------------------
+
+image_path = "images/document.jpg"
+output_folder = "output"
+
+os.makedirs(output_folder, exist_ok=True)
 
 
-def parse_corners(text: str) -> np.ndarray:
-    try:
-        points = [tuple(float(v) for v in pair.split(",")) for pair in text.split()]
-        corners = np.array(points, dtype=np.float64)
-    except ValueError:
-        corners = np.zeros((0, 2))
-    if corners.shape != (4, 2):
-        raise argparse.ArgumentTypeError('expected 4 points like "x1,y1 x2,y2 x3,y3 x4,y4"')
-    return corners
+# ----------------------------------
+# 2. Load the document image
+# ----------------------------------
+
+image = cv2.imread(image_path)
+
+if image is None:
+    print("Error: Could not load the document image.")
+    exit()
+
+original = image.copy()
 
 
-def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Rectify and clean up photos of documents.")
-    parser.add_argument("inputs", nargs="+", help="image files and/or folders")
-    parser.add_argument("--out-dir", default="output", help="where scans are written (default: output/)")
-    parser.add_argument("--mode", choices=["bw", "gray", "color"], default="bw")
-    parser.add_argument("--paper", choices=["auto", "a4", "id-card"], default="auto",
-                        help="auto: aspect ratio from perspective; otherwise force the known ratio")
-    parser.add_argument("--focal-px", type=float, default=None,
-                        help="camera focal length in px at this photo size (e.g. from calibration)")
-    parser.add_argument("--corners", type=parse_corners, default=None,
-                        help="manual corners for a single image, any order")
-    parser.add_argument("--no-flatten", action="store_true", help="skip shadow flattening")
-    parser.add_argument("--save-stages", action="store_true",
-                        help="also save a figure of the intermediate stages for each photo")
-    parser.add_argument("--pdf", default=None, help="also write all scans into this PDF")
-    parser.add_argument("--ocr", default=None, metavar="LANG",
-                        help='make the PDF searchable with Tesseract, e.g. "eng", "ara", "eng+ara"')
-    args = parser.parse_args(argv)
+# ----------------------------------
+# 3. Convert to grayscale
+# ----------------------------------
 
-    files = collect_inputs(args.inputs)
-    if not files:
-        parser.error("no images found in the given inputs")
-    if args.corners is not None and len(files) != 1:
-        parser.error("--corners only makes sense with a single image")
-    if args.ocr and not args.pdf:
-        parser.error("--ocr needs --pdf")
-
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    pages, failures = [], 0
-    for path in files:
-        try:
-            image = load_image(path)
-            result = scan_document(image, mode=args.mode, paper=args.paper,
-                                   corners=args.corners, focal_px=args.focal_px,
-                                   flatten=not args.no_flatten)
-        except (DocumentNotFoundError, FileNotFoundError, ValueError) as error:
-            print(f"[skip] {path.name}: {error}")
-            failures += 1
-            continue
-
-        out_path = out_dir / f"{path.stem}_scan.png"
-        cv2.imwrite(str(out_path), result.scan)
-        pages.append(result.scan)
-        geo = result.geometry
-        ratio = max(geo["measured_ratio"], 1 / geo["measured_ratio"])
-        print(f"[ok]   {path.name}: corners by {result.method} (confidence {result.confidence:.2f}), "
-              f"page ratio {ratio:.3f} (A4 = 1.414), focal {geo['focal_px']:.0f}px "
-              f"({geo['focal_source']}), output {geo['size'][0]}x{geo['size'][1]} -> {out_path}")
-        if args.save_stages:
-            cv2.imwrite(str(out_dir / f"{path.stem}_corners.jpg"), draw_corners(image, result))
-            cv2.imwrite(str(out_dir / f"{path.stem}_stages.jpg"), stage_strip(image, result))
-
-    if args.pdf and pages:
-        try:
-            pdf_path = save_pdf(pages, args.pdf, ocr_lang=args.ocr)
-            print(f"PDF with {len(pages)} page(s): {pdf_path}")
-        except RuntimeError as error:
-            print(f"[error] {error}")
-            return 2
-    print(f"done: {len(pages)} scanned, {failures} skipped")
-    return 1 if failures else 0
+gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+# ----------------------------------
+# 4. Apply Gaussian Blur
+# ----------------------------------
+
+blur = cv2.GaussianBlur(gray, (5, 5), 0)
+
+
+# ----------------------------------
+# 5. Detect edges using Canny
+# ----------------------------------
+
+edges = cv2.Canny(blur, 50, 150)
+
+
+# ----------------------------------
+# 6. Find document contours
+# ----------------------------------
+
+contours, _ = cv2.findContours(
+    edges,
+    cv2.RETR_EXTERNAL,
+    cv2.CHAIN_APPROX_SIMPLE
+)
+
+contours = sorted(
+    contours,
+    key=cv2.contourArea,
+    reverse=True
+)
+
+document_corners = None
+
+for contour in contours:
+
+    perimeter = cv2.arcLength(contour, True)
+
+    approximation = cv2.approxPolyDP(
+        contour,
+        0.02 * perimeter,
+        True
+    )
+
+    if len(approximation) == 4:
+        document_corners = approximation.reshape(4, 2)
+        break
+
+
+# ----------------------------------
+# 7. Check if document was detected
+# ----------------------------------
+
+if document_corners is None:
+    print("Error: Could not detect the four document corners.")
+    exit()
+
+
+# ----------------------------------
+# 8. Order the four corners
+# ----------------------------------
+
+def order_points(points):
+
+    ordered = np.zeros((4, 2), dtype="float32")
+
+    total = points.sum(axis=1)
+
+    ordered[0] = points[np.argmin(total)]  # Top-left
+    ordered[2] = points[np.argmax(total)]  # Bottom-right
+
+    difference = np.diff(points, axis=1)
+
+    ordered[1] = points[np.argmin(difference)]  # Top-right
+    ordered[3] = points[np.argmax(difference)]  # Bottom-left
+
+    return ordered
+
+
+corners = order_points(document_corners)
+
+
+# ----------------------------------
+# 9. Calculate output dimensions
+# ----------------------------------
+
+top_left, top_right, bottom_right, bottom_left = corners
+
+width_top = np.linalg.norm(top_right - top_left)
+width_bottom = np.linalg.norm(bottom_right - bottom_left)
+
+height_left = np.linalg.norm(bottom_left - top_left)
+height_right = np.linalg.norm(bottom_right - top_right)
+
+width = int(max(width_top, width_bottom))
+height = int(max(height_left, height_right))
+
+
+# ----------------------------------
+# 10. Apply Perspective Transformation
+# ----------------------------------
+
+destination_points = np.array([
+    [0, 0],
+    [width - 1, 0],
+    [width - 1, height - 1],
+    [0, height - 1]
+], dtype="float32")
+
+matrix = cv2.getPerspectiveTransform(
+    corners,
+    destination_points
+)
+
+scanned = cv2.warpPerspective(
+    original,
+    matrix,
+    (width, height)
+)
+
+
+# ----------------------------------
+# 11. Convert scanned image to grayscale
+# ----------------------------------
+
+scanned_gray = cv2.cvtColor(
+    scanned,
+    cv2.COLOR_BGR2GRAY
+)
+
+scanned_gray = cv2.medianBlur(
+    scanned_gray,
+    3
+)
+
+
+# ----------------------------------
+# 12. Apply Adaptive Thresholding
+# ----------------------------------
+
+scanned_bw = cv2.adaptiveThreshold(
+    scanned_gray,
+    255,
+    cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+    cv2.THRESH_BINARY,
+    11,
+    2
+)
+
+
+# ----------------------------------
+# 13. Save scanned images
+# ----------------------------------
+
+cv2.imwrite(
+    os.path.join(output_folder, "scanned_document.jpg"),
+    scanned
+)
+
+cv2.imwrite(
+    os.path.join(output_folder, "scanned_document_bw.jpg"),
+    scanned_bw
+)
+
+
+# ----------------------------------
+# 14. Create Before and After Comparison
+# ----------------------------------
+
+comparison = cv2.hconcat([
+    cv2.resize(original, (400, 500)),
+    cv2.resize(scanned, (400, 500))
+])
+
+cv2.imwrite(
+    os.path.join(output_folder, "comparison.jpg"),
+    comparison
+)
+
+
+# ----------------------------------
+# 15. Display Results
+# ----------------------------------
+
+print("Document scanned successfully!")
+print("Scanned color image saved.")
+print("Black and white image saved.")
+print("Comparison image saved.")
+
+cv2.imshow("Original Image", original)
+cv2.imshow("Scanned Document", scanned)
+cv2.imshow("Black and White Document", scanned_bw)
+
+cv2.waitKey(0)
+cv2.destroyAllWindows()
