@@ -6,7 +6,7 @@ The Automatic Document & ID Scanner is a basic Computer Vision project developed
 
 The application takes an image containing a document, detects its boundaries, corrects perspective distortion, and produces a clean, top-down scanned image.
 
-The project demonstrates how traditional image processing techniques can be used to transform a photographed document into a digitally scanned document.
+The project demonstrates how traditional image processing techniques can transform a photographed document into a digitally scanned document.
 
 ## 2. Project Objectives
 
@@ -67,6 +67,8 @@ p01-document-scanner/
 
 ## 7. Installation and Execution
 
+Open a terminal inside the `p01-document-scanner` folder.
+
 ### Step 1: Install the required libraries
 
 ```bash
@@ -123,5 +125,6 @@ The project has been executed successfully using a synthetic document image.
 - Allow users to select an image through a graphical interface.
 
 ---
+
 **Course:** CSE381 / CSE5635 – Computer Vision  
 **Project:** P01 – Automatic Document & ID Scanner
