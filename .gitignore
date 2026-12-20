@@ -12,7 +12,6 @@ venv/
 # Datasets and raw captures stay out of git (see each project's data/README.md)
 projects/*/data/raw/
 projects/*/data/datasets/
-projects/*/output/
 *.zip
 *.tar.gz
 
